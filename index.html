@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smartphone Use Assessment</title>
+    <style>
+      body {
+        font-family:
+          "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans",
+          Meiryo, sans-serif;
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 20px;
+        line-height: 1.6;
+        color: #333;
+      }
+      h1 {
+        text-align: center;
+        font-size: 1.5em;
+      }
+      .lang-switch {
+        text-align: right;
+        margin-bottom: 20px;
+      }
+      .lang-switch select {
+        padding: 5px 10px;
+        font-size: 16px;
+      }
+      .question-card {
+        background: #f9f9f9;
+        padding: 15px 20px;
+        margin-bottom: 20px;
+        border-radius: 8px;
+        border: 1px solid #ddd;
+      }
+      .question-text {
+        font-weight: bold;
+        margin-bottom: 12px;
+      }
+      .options label {
+        display: block;
+        margin-bottom: 8px;
+        cursor: pointer;
+      }
+      .options input[type="radio"] {
+        margin-right: 10px;
+      }
+      .btn-container {
+        text-align: center;
+        margin-top: 30px;
+      }
+      button {
+        background-color: #007bff;
+        color: white;
+        border: none;
+        padding: 12px 30px;
+        font-size: 16px;
+        border-radius: 5px;
+        cursor: pointer;
+        transition: background-color 0.3s;
+      }
+      button:hover {
+        background-color: #0056b3;
+      }
+      #result {
+        margin-top: 30px;
+        padding: 20px;
+        font-weight: bold;
+        text-align: center;
+        border-radius: 8px;
+        display: none;
+        font-size: 1.2em;
+      }
+      .high-risk {
+        background-color: #ffebee;
+        color: #c62828;
+        border: 1px solid #c62828;
+      }
+      .low-risk {
+        background-color: #e8f5e9;
+        color: #2e7d32;
+        border: 1px solid #2e7d32;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="lang-switch">
+      <select id="langSelect" onchange="changeLanguage()">
+        <option value="ja">日本語</option>
+        <option value="en">English</option>
+      </select>
+    </div>
+
+    <h1 id="pageTitle">スマートフォン利用評価</h1>
+
+    <div id="questionsContainer"></div>
+
+    <div class="btn-container">
+      <button id="calcBtn" onclick="calculateScore()">結果を見る</button>
+    </div>
+
+    <div id="result"></div>
+
+    <script>
+      const uiText = {
+        ja: {
+          title: "スマートフォン利用評価",
+          calcBtn: "結果を見る",
+          alertComplete: "すべての質問に回答してください。",
+          highRisk: "問題のあるスマートフォン利用のリスクが高いです。",
+          lowRisk: "問題のあるスマートフォン利用のリスクは低いです。",
+          score: "合計得点",
+        },
+        en: {
+          title: "Smartphone Use Assessment",
+          calcBtn: "Show Results",
+          alertComplete: "Please answer all questions.",
+          highRisk: "You are at high risk of problematic smartphone use.",
+          lowRisk: "You are at low risk of problematic smartphone use.",
+          score: "Total Score",
+        },
+      };
+
+      const questions = [
+        {
+          ja: "私にとってスマートフォンは人生で最も重要なものである。",
+          en: "My smartphone is the most important thing in my life.",
+        },
+        {
+          ja: "私のスマートフォン使用が原因で、家族（または友人）との間で衝突が生じた。",
+          en: "Conflicts have arisen between me and my family (or friends) because of my smartphone use.",
+        },
+        {
+          ja: "スマートフォンに没頭することは、気分転換の方法の一つである（気分が高揚するし、必要なら現実から逃避したり、離れたりできるから）。",
+          en: "Preoccupying myself with my smartphone is a way of changing my mood (I get a buzz, or I can escape or get away, if I need to).",
+        },
+        {
+          ja: "時間が経つにつれて、私はますますスマートフォンをいじるようになった。",
+          en: "Over time, I fiddle around more and more with my smartphone.",
+        },
+        {
+          ja: "自分が使いたいときにスマートフォンにアクセスできないと、悲しくなったり、気分が落ち込んだり、イライラしたりする。",
+          en: "If I cannot use or access my smartphone when I feel like, I feel sad, moody, or irritable.",
+        },
+        {
+          ja: "スマートフォンを使う時間を減らそうとすると、しばらくはうまくできても、結局は以前と同じかそれ以上に使ってしまう。",
+          en: "If I try to cut the time I use my smartphone, I manage to do so for a while, but then I end up using it as much or more than before.",
+        },
+      ];
+
+      const options = [
+        { score: 6, ja: "とてもそう思う", en: "Strongly Agree" },
+        { score: 5, ja: "そう思う", en: "Agree" },
+        { score: 4, ja: "ややそう思う", en: "Slightly Agree" },
+        { score: 3, ja: "あまりそう思わない", en: "Slightly Disagree" },
+        { score: 2, ja: "そう思わない", en: "Disagree" },
+        { score: 1, ja: "まったくそう思わない", en: "Strongly Disagree" },
+      ];
+
+      let currentLang = "ja";
+      // ユーザーの回答を保持する配列 (インデックスは質問番号、値はスコア)
+      let userAnswers = new Array(questions.length).fill(null);
+
+      function renderQuestions() {
+        const container = document.getElementById("questionsContainer");
+        container.innerHTML = "";
+
+        questions.forEach((q, index) => {
+          const card = document.createElement("div");
+          card.className = "question-card";
+
+          const questionText = document.createElement("div");
+          questionText.className = "question-text";
+          questionText.textContent = `Q${index + 1}. ${q[currentLang]}`;
+          card.appendChild(questionText);
+
+          const optionsDiv = document.createElement("div");
+          optionsDiv.className = "options";
+
+          options.forEach((opt) => {
+            const label = document.createElement("label");
+            const radio = document.createElement("input");
+            radio.type = "radio";
+            radio.name = `question_${index}`;
+            radio.value = opt.score;
+
+            // 以前の回答があればチェック状態を復元
+            if (userAnswers[index] === opt.score) {
+              radio.checked = true;
+            }
+
+            radio.addEventListener("change", (e) => {
+              userAnswers[index] = parseInt(e.target.value);
+            });
+
+            label.appendChild(radio);
+            label.appendChild(document.createTextNode(opt[currentLang]));
+            optionsDiv.appendChild(label);
+          });
+
+          card.appendChild(optionsDiv);
+          container.appendChild(card);
+        });
+      }
+
+      function updateUI() {
+        document.getElementById("pageTitle").textContent =
+          uiText[currentLang].title;
+        document.getElementById("calcBtn").textContent =
+          uiText[currentLang].calcBtn;
+
+        // すでに結果が表示されている場合はテキストを更新
+        const resultDiv = document.getElementById("result");
+        if (resultDiv.style.display === "block") {
+          calculateScore(true); // エラーアラートを出さずに再計算・再表示
+        }
+      }
+
+      function changeLanguage() {
+        const langSelect = document.getElementById("langSelect");
+        currentLang = langSelect.value;
+        renderQuestions();
+        updateUI();
+      }
+
+      function calculateScore(isSilent = false) {
+        const isComplete = userAnswers.every((answer) => answer !== null);
+
+        if (!isComplete) {
+          if (!isSilent) {
+            alert(uiText[currentLang].alertComplete);
+          }
+          return;
+        }
+
+        const totalScore = userAnswers.reduce((sum, score) => sum + score, 0);
+        const resultDiv = document.getElementById("result");
+        resultDiv.style.display = "block";
+
+        let resultText = `${uiText[currentLang].score}: ${totalScore}<br><br>`;
+
+        if (totalScore >= 23) {
+          resultText += uiText[currentLang].highRisk;
+          resultDiv.className = "high-risk";
+        } else {
+          resultText += uiText[currentLang].lowRisk;
+          resultDiv.className = "low-risk";
+        }
+
+        resultDiv.innerHTML = resultText;
+      }
+
+      // 初期化
+      renderQuestions();
+      updateUI();
+    </script>
+  </body>
+</html>
